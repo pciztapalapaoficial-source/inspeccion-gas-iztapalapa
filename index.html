@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#691C32">
+  <link rel="manifest" href="./manifest.json">
+  <title>Inspección de Gas PC Iztapalapa PWA</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --primary: #691C32;
+      --secondary: #BC955C;
+      --dark: #1e293b;
+      --bg: #f1f5f9;
+      --card-bg: #ffffff;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--bg); margin: 0; padding: 12px; color: var(--dark); font-size: 14px; }
+    .header { background: var(--primary); color: white; padding: 16px; border-radius: 8px; margin-bottom: 10px; text-align: center; border-bottom: 4px solid var(--secondary); }
+    .header h1 { margin: 0; font-size: 17px; text-transform: uppercase; }
+    .header p { margin: 4px 0 0 0; font-size: 11px; color: #f8fafc; }
+    .badge-v4 { display: inline-block; background: var(--secondary); color: #fff; font-size: 10px; font-weight: bold; padding: 2px 8px; border-radius: 10px; margin-top: 6px; }
+
+    .net-bar { padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .net-online { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .net-offline { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
+
+    .buzon-card { background: #fffbeb; border: 2px solid #f59e0b; border-radius: 8px; padding: 12px; margin-bottom: 14px; display: none; }
+    .buzon-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .buzon-title { font-weight: bold; color: #92400e; font-size: 14px; }
+    .buzon-item { background: #ffffff; border: 1px solid #fde68a; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+    .buzon-item-info { flex: 1; }
+    .btn-del-draft { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 4px; padding: 4px 8px; font-size: 11px; cursor: pointer; font-weight: bold; }
+    .btn-sync { background: #15803d; color: white; border: none; padding: 11px; border-radius: 6px; font-weight: bold; width: 100%; cursor: pointer; font-size: 14px; margin-top: 6px; }
+    .btn-sync:disabled { background: #94a3b8; cursor: not-allowed; }
+    .sync-log { font-size: 12px; color: #1e293b; margin-top: 8px; font-weight: 600; text-align: center; }
+
+    .resultados-lote { background: #f0fdf4; border: 2px solid #22c55e; border-radius: 8px; padding: 12px; margin-bottom: 14px; display: none; }
+    .res-item { background: #ffffff; border: 1px solid #bbf7d0; border-radius: 6px; padding: 8px; margin-top: 6px; font-size: 12px; }
+    .res-links { display: flex; gap: 8px; margin-top: 6px; }
+    .res-links a { flex: 1; text-align: center; padding: 7px; border-radius: 5px; color: white; text-decoration: none; font-weight: bold; font-size: 12px; }
+
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .card-title { font-weight: bold; color: var(--primary); font-size: 14px; margin-bottom: 10px; border-bottom: 2px solid var(--secondary); padding-bottom: 4px; text-transform: uppercase; }
+    .sub-title { font-weight: bold; color: #334155; font-size: 13px; margin: 12px 0 8px 0; background: #f8fafc; padding: 6px 8px; border-left: 3px solid var(--primary); }
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 3px; color: #334155; }
+    input[type="text"], input[type="tel"], input[type="number"], select, textarea { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 14px; }
+    input:disabled, select:disabled, textarea:disabled { background-color: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+    .fixed-commitment { background-color: #fdf2f4; border: 1px solid var(--primary); color: var(--primary); font-weight: bold; font-size: 12.5px; padding: 10px; border-radius: 5px; }
+    textarea { resize: vertical; min-height: 55px; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+    .btn-gps { background: #0f766e; color: white; border: none; padding: 10px 8px; border-radius: 6px; font-weight: bold; width: 100%; cursor: pointer; font-size: 12px; }
+    .btn-dir { background: #1d4ed8; color: white; border: none; padding: 10px 8px; border-radius: 6px; font-weight: bold; width: 100%; cursor: pointer; font-size: 12px; }
+    #mapaUbicacion { width: 100%; height: 200px; border-radius: 6px; border: 1px solid #94a3b8; margin-top: 6px; z-index: 1; }
+    .gps-status { font-size: 11px; color: #0f766e; margin-top: 4px; font-weight: 600; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .rubro-row { border-bottom: 1px dashed var(--border); padding: 8px 0; }
+    .rubro-row:last-child { border-bottom: none; }
+    .rubro-name { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+    .radio-group { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 4px; }
+    .radio-group label { display: flex; align-items: center; gap: 4px; font-weight: normal; cursor: pointer; font-size: 13px; }
+    .anomalias-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .anomalias-option { border: 2px solid var(--border); border-radius: 6px; padding: 10px; text-align: center; cursor: pointer; font-weight: bold; font-size: 13px; }
+    .anomalias-option.active-con { border-color: #dc2626; background: #fef2f2; color: #dc2626; }
+    .anomalias-option.active-sin { border-color: #16a34a; background: #f0fdf4; color: #16a34a; }
+    .canvas-container { border: 2px dashed #475569; border-radius: 6px; background: #ffffff; position: relative; margin-bottom: 6px; touch-action: none; }
+    canvas { width: 100%; height: 150px; display: block; cursor: crosshair; touch-action: none; }
+    .btn-clear { background: #e2e8f0; color: #1e293b; border: 1px solid #94a3b8; padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .foto-box { border: 2px dashed #0284c7; background: #f0f9ff; padding: 12px; border-radius: 6px; text-align: center; }
+    #previewFoto { max-width: 100%; max-height: 180px; border-radius: 6px; margin-top: 8px; display: none; margin-left: auto; margin-right: auto; }
+    .btn-submit { background: var(--primary); color: white; border: none; padding: 14px; border-radius: 8px; font-size: 15px; font-weight: bold; width: 100%; cursor: pointer; text-transform: uppercase; }
+    .btn-draft { background: #d97706; color: white; border: none; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 8px; }
+    .spinner { display: none; text-align: center; padding: 24px; font-weight: bold; color: var(--primary); background: white; border-radius: 8px; border: 1px solid var(--border); }
+    .modal-exito { display: none; background: white; padding: 20px; border-radius: 8px; text-align: center; border-top: 5px solid #16a34a; }
+    .btn-action { display: block; padding: 12px; border-radius: 6px; text-decoration: none; font-weight: bold; margin-top: 10px; color: white; text-align: center; }
+    .btn-pdf { background: #0284c7; }
+    .btn-wa { background: #22c55e; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Protección Civil Iztapalapa</h1>
+    <p>Cédula de Inspección Técnica - Tanques de Gas (NOM-004-SEDG-2004)</p>
+    <span class="badge-v4">VERSIÓN 4.0 PWA - 100% OFFLINE</span>
+  </div>
+
+  <div id="netBar" class="net-bar net-online">
+    <span id="netStatusText">🟢 En línea (Conexión activa)</span>
+    <span id="netCountBadge">Buzón: 0 pendientes</span>
+  </div>
+
+  <div id="buzonCard" class="buzon-card">
+    <div class="buzon-header">
+      <div class="buzon-title">📥 Buzón Offline (<span id="buzonCount">0</span> pendientes)</div>
+    </div>
+    <div style="font-size:11px; color:#78350f; margin-bottom:8px;">
+      ✅ Tus capturas están seguras en el teléfono aunque cierres la app. Al tener señal, presiona el botón verde.
+    </div>
+    <div id="listaPendientes"></div>
+    <button type="button" id="btnSyncAll" class="btn-sync" onclick="sincronizarPendientes()">🔄 Sincronizar Pendientes Ahora</button>
+    <div id="syncLog" class="sync-log"></div>
+  </div>
+
+  <div id="resultadosLote" class="resultados-lote">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="color:#166534; font-size:14px;">✅ Dictámenes sincronizados con éxito:</strong>
+      <button type="button" class="btn-clear" onclick="document.getElementById('resultadosLote').style.display='none'">Cerrar</button>
+    </div>
+    <div id="listaResultadosLote"></div>
+  </div>
+
+  <div id="pantallaFormulario">
+    <form id="gasForm" onsubmit="enviarFormulario(event)">
+
+      <!-- 1. UBICACIÓN Y DATOS GENERALES -->
+      <div class="card">
+        <div class="card-title">1. Ubicación y Generales</div>
+        <div class="form-group">
+          <label>Nombre del Propietario / Razón Social:</label>
+          <input type="text" name="propietario" id="propietarioInput" oninput="document.getElementById('nombreCiudadanoInput').value = this.value" required>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Teléfono:</label>
+            <input type="tel" name="telefono" id="telInput" placeholder="55...">
+          </div>
+          <div class="form-group">
+            <label>Fecha:</label>
+            <input type="text" name="fecha" id="fechaField">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Domicilio del Inmueble (Calle, Número y Colonia):</label>
+          <input type="text" name="domicilio" id="domicilioInput" placeholder="Se llenará con GPS/mapa o escríbalo aquí" required>
+        </div>
+        <div class="form-group">
+          <label>Coordenadas Geográficas (GPS Satelital funciona sin datos):</label>
+          <div class="btn-row">
+            <button type="button" class="btn-gps" onclick="capturarGPS()">📍 Usar GPS del Equipo</button>
+            <button type="button" class="btn-dir" onclick="buscarPorDomicilio()">🔍 Ubicar por Domicilio</button>
+          </div>
+          <input type="text" name="coordenadas" id="coordenadas" value="19.358500, -99.092600" required>
+          <div id="gpsStatus" class="gps-status">💡 Presiona el botón verde de GPS (funciona incluso sin internet):</div>
+          <div id="mapaUbicacion"></div>
+          <input type="hidden" name="latitud" id="latitud" value="19.358500">
+          <input type="hidden" name="longitud" id="longitud" value="-99.092600">
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tipo de Visita:</label>
+            <select name="tipoVisita">
+              <option value="PREVENTIVA">Preventiva</option>
+              <option value="EMERGENCIA">Emergencia</option>
+              <option value="SEGUIMIENTO">Seguimiento</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tipo de Servicio:</label>
+            <select name="tipoServicio" id="tipoServicioSelect" onchange="actualizarGiroComercio()">
+              <option value="AMBULANTE">1. Comercio Ambulante</option>
+              <option value="FIJO">2. Comercio Fijo</option>
+              <option value="DOMICILIARIO">Domiciliario</option>
+              <option value="ESCOLAR">Escolar</option>
+              <option value="PUBLICO">Público</option>
+              <option value="TRANSPORTE">Transporte</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" id="grupoGiroComercio">
+          <label>Giro / Concepto del Comercio (Venta de...):</label>
+          <input type="text" name="giroComercio" id="giroComercioInput" placeholder="Ej. Venta de alimentos, antojitos, panadería..." required>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tipo de Recipiente:</label>
+            <select name="tipoRecipiente" id="tipoRecipienteSelect" onchange="actualizarBloqueRecipiente()">
+              <option value="PORTATIL">Portátil (Solo Inspección Física)</option>
+              <option value="ESTACIONARIO">Estacionario (Física + Estacionario)</option>
+              <option value="CILINDRICO">Cilíndrico Horizontal Vehicular</option>
+              <option value="TOROIDAL">Toroidal Vehicular</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Propiedad del Tanque:</label>
+            <select name="propiedadTanque">
+              <option value="PROPIO">Propio</option>
+              <option value="DISTRIBUIDOR">Distribuidor</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Capacidad del Tanque (Kg / L):</label>
+            <input type="text" name="capacidadGeneral" placeholder="Ej. 20 Kg / 300 L" required>
+          </div>
+          <div class="form-group">
+            <label>Área de Personal Inspector:</label>
+            <input type="text" name="areaPersonal" value="Área Técnica y Atlas de Riesgos">
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. INSPECCIÓN FÍSICA -->
+      <div class="card">
+        <div class="card-title">2. Inspección Física</div>
+        <div class="rubro-row">
+          <div class="rubro-name">1. Detección de fugas</div>
+          <div class="radio-group">
+            <label><input type="radio" name="fugas" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="fugas" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="fugasObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">2. Estado de tuberías</div>
+          <div class="radio-group">
+            <label><input type="radio" name="estadoTub" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="estadoTub" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="estadoTubObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">3. Corrosión en tuberías</div>
+          <div class="radio-group">
+            <label><input type="radio" name="corrosionTub" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="corrosionTub" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="corrosionTubObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">4. Reguladores</div>
+          <div class="radio-group">
+            <label><input type="radio" name="reguladores" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="reguladores" value="NO"> No Cumple</label>
+            <label><input type="radio" name="reguladores" value="NA"> No Aplica (N/A)</label>
+          </div>
+          <input type="text" name="reguladoresObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">5. Medidores / Manómetro</div>
+          <div class="radio-group">
+            <label><input type="radio" name="medidores" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="medidores" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="medidoresObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">6. Aparatos de consumo (estufa, calentador, parrilla)</div>
+          <div class="radio-group">
+            <label><input type="radio" name="aparatos" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="aparatos" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="aparatosObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">7. Revisión de golpes</div>
+          <div class="radio-group">
+            <label><input type="radio" name="golpes" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="golpes" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="golpesObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">8. Abolladuras</div>
+          <div class="radio-group">
+            <label><input type="radio" name="abolladuras" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="abolladuras" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="abolladurasObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">9. Corrosión profunda</div>
+          <div class="radio-group">
+            <label><input type="radio" name="corrosionProf" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="corrosionProf" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="corrosionProfObs" placeholder="Observaciones (opcional)">
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">10. Fecha de fabricación (vida útil)</div>
+          <div class="radio-group">
+            <label><input type="radio" name="fechaFab" value="SI" checked> Sí Cumple</label>
+            <label><input type="radio" name="fechaFab" value="NO"> No Cumple</label>
+          </div>
+          <input type="text" name="fechaFabObs" placeholder="Observaciones (opcional)">
+        </div>
+      </div>
+
+      <!-- 3. INSTALACIÓN -->
+      <div class="card">
+        <div class="card-title">3. Instalación</div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Posición del Tanque:</label>
+            <select name="posicion">
+              <option value="VERTICAL">Vertical</option>
+              <option value="HORIZONTAL">Horizontal</option>
+              <option value="OTRA">Otra</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Otra posición (especificar):</label>
+            <input type="text" name="posicionOtra" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Espaciamiento Adecuado:</label>
+            <select name="espaciamiento">
+              <option value="SI">Sí Cumple</option>
+              <option value="NO">No Cumple</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nota Espaciamiento:</label>
+            <input type="text" name="espaciamientoNota" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Fijación del Tanque:</label>
+            <select name="fijacion">
+              <option value="SI">Sí Cumple</option>
+              <option value="NO">No Cumple</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nota Fijación:</label>
+            <input type="text" name="fijacionNota" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Localización en el Predio:</label>
+          <input type="text" name="locPredio" placeholder="Ej. Azotea, patio trasero, vía pública..." required>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Si es vehicular (Localización):</label>
+            <input type="text" name="locVehiculo" placeholder="Opcional">
+          </div>
+          <div class="form-group">
+            <label>Si es vehicular (N° de ruta):</label>
+            <input type="text" name="numRuta" placeholder="Opcional">
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. SEGURIDAD Y CARACTERÍSTICAS -->
+      <div class="card">
+        <div class="card-title">4. Seguridad y Características</div>
+        <div class="rubro-row">
+          <div class="rubro-name">Presencia de pintura de identificación / anticorrosiva</div>
+          <div class="radio-group">
+            <label><input type="radio" name="pintura" value="SI" checked> Sí</label>
+            <label><input type="radio" name="pintura" value="NO"> No</label>
+            <label><input type="radio" name="pintura" value="NA"> No Aplica (N/A)</label>
+          </div>
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">Válvulas en buen estado</div>
+          <div class="radio-group">
+            <label><input type="radio" name="valvulas" value="SI" checked> Sí</label>
+            <label><input type="radio" name="valvulas" value="NO"> No</label>
+            <label><input type="radio" name="valvulas" value="NA"> No Aplica (N/A)</label>
+          </div>
+        </div>
+        <div class="rubro-row">
+          <div class="rubro-name">Señalización de seguridad</div>
+          <div class="radio-group">
+            <label><input type="radio" name="senalizacion" value="SI" checked> Sí</label>
+            <label><input type="radio" name="senalizacion" value="NO"> No</label>
+            <label><input type="radio" name="senalizacion" value="NA"> No Aplica (N/A)</label>
+          </div>
+        </div>
+        <div class="sub-title">Características (Equipo contra incendios y Tuberías)</div>
+        <div class="form-group">
+          <label>¿Cuenta con Equipo Contra Incendios (Extintor)?</label>
+          <select name="equipoIncendio" id="equipoIncendioSelect" onchange="actualizarEquipoIncendio()">
+            <option value="SI">Sí Cuenta</option>
+            <option value="NO">No Cuenta (Inhabilitar tipo y vigencia)</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tipo de Extintor:</label>
+            <select name="equipoTipo" id="equipoTipoSelect">
+              <option value="1. PQS (Polvo Químico Seco)">1. PQS (Polvo Químico Seco)</option>
+              <option value="2. ABC">2. ABC</option>
+              <option value="3. CO2 (Bióxido de Carbono)">3. CO2 (Bióxido de Carbono)</option>
+              <option value="Agua / Espuma">Agua / Espuma</option>
+              <option value="Tipo K (Cocinas)">Tipo K (Cocinas)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Vigencia del Extintor:</label>
+            <select name="equipoVigencia" id="equipoVigenciaSelect">
+              <option value="VIGENTE">Vigente</option>
+              <option value="NO_VIGENTE">No Vigente</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Tendido de tuberías:</label>
+          <input type="text" name="tendidoTub" placeholder="Ej. Visible en buen estado, manguera alta presión...">
+        </div>
+      </div>
+
+      <!-- 5. TANQUE ESTACIONARIO / VEHICULAR -->
+      <div class="card" id="cardEstacionario" style="display: none;">
+        <div class="card-title">5. Cédula Tanque Estacionario / Vehicular (Reverso)</div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tipo de Tanque:</label>
+            <select name="tipoTanqueRev" id="tipoTanqueRev">
+              <option value="CILINDRICO_H">Cilíndrico Horizontal</option>
+              <option value="CILINDRICO_V">Cilíndrico Horizontal Vehicular</option>
+              <option value="TOROIDAL">Toroidal Vehicular</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Capacidad Estacionario (Litros):</label>
+            <input type="text" name="capacidadRev" id="capacidadRev" placeholder="Ej. 300 L, 500 L...">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tipo de Servicio (Reverso):</label>
+            <select name="tipoServicioRev">
+              <option value="UNIFAMILIAR">Unifamiliar</option>
+              <option value="MULTIFAMILIAR">Multifamiliar</option>
+              <option value="COMERCIAL">Comercial</option>
+              <option value="VEHICULAR">Vehicular</option>
+              <option value="INDUSTRIAL">Industrial</option>
+              <option value="ESCOLAR">Escolar</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Clase de Instalación:</label>
+            <select name="claseInst">
+              <option value="EMPOTRADA">Empotrada Visible</option>
+              <option value="OCULTA">Oculta</option>
+              <option value="IRREGULAR">Irregular</option>
+              <option value="OTRA">Otra</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Otra Clase de Instalación:</label>
+            <input type="text" name="claseInstOtra" placeholder="Opcional">
+          </div>
+          <div class="form-group">
+            <label>Diámetro de Tubería:</label>
+            <input type="text" name="diamTub" placeholder="Ej. 1/2 pulg, 3/8 pulg...">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tubería Señalizada:</label>
+            <select name="tubSenalizada">
+              <option value="PINTURA">Pintura Amarilla</option>
+              <option value="SENALETICA">Señalética</option>
+              <option value="NINGUNA">Sin Señalizar</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nota Tubería Señalizada:</label>
+            <input type="text" name="tubSenNota" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Años de Tubería:</label>
+            <input type="text" name="aniosTub" placeholder="Ej. 5 años">
+          </div>
+          <div class="form-group">
+            <label>Años de Válvulas:</label>
+            <input type="text" name="aniosValv" placeholder="Ej. 3 años">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Medidor de Nivel:</label>
+            <select name="medNivel">
+              <option value="PRESENTE">Presente</option>
+              <option value="NO_PRESENTE">No Presente</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nota Medidor de Nivel:</label>
+            <input type="text" name="medNivelNota" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Características de los accesorios de medición:</label>
+          <input type="text" name="caractAcc" placeholder="Ej. Carátula legible, sin fracturas...">
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>N° de Llaves de Paso:</label>
+            <input type="text" name="numLlaves" placeholder="Ej. 2">
+          </div>
+          <div class="form-group">
+            <label>Nota Llaves de Paso:</label>
+            <input type="text" name="llavesNota" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Porcentaje de Llenado (%):</label>
+            <input type="number" name="porcLlenado" min="0" max="100" placeholder="Ej. 80">
+          </div>
+          <div class="form-group">
+            <label>¿Cuenta con Diagrama Isométrico?</label>
+            <select name="diagramaIso">
+              <option value="SI">Sí</option>
+              <option value="NO" selected>No</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. RESULTADO Y COMPROMISO -->
+      <div class="card">
+        <div class="card-title">6. Dictamen, Recomendaciones y Compromiso</div>
+        <label>Resultado de la Inspección:</label>
+        <input type="hidden" name="estatusAnomalias" id="estatusAnomaliasInput" value="CON ANOMALÍAS">
+        <div class="anomalias-box">
+          <div id="btnConAnomalias" class="anomalias-option active-con" onclick="seleccionarAnomalias('CON ANOMALÍAS')">
+            ⚠️ CON ANOMALÍAS<br><span style="font-weight:normal; font-size:11px;">(Exige recomendaciones y firmas)</span>
+          </div>
+          <div id="btnSinAnomalias" class="anomalias-option" onclick="seleccionarAnomalias('SIN ANOMALÍAS')">
+            ✅ SIN ANOMALÍAS<br><span style="font-weight:normal; font-size:11px;">(Exime recomendaciones y firmas)</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label id="lblRecomendaciones">Recomendaciones Técnicas Emitidas (Obligatorio):</label>
+          <textarea name="recomendaciones" id="recomendacionesInput" placeholder="Indicar adecuaciones necesarias con base en la NOM-004-SEDG-2004..." required></textarea>
+        </div>
+        <div class="form-group">
+          <label>Compromiso Usuario (Leyenda Oficial Fija):</label>
+          <div class="fixed-commitment">
+            ME COMPROMETO A REALIZAR LAS ADECUACIONES NECESARIAS QUE SE ME INDICAN
+          </div>
+          <input type="hidden" name="compromisoUsuario" value="ME COMPROMETO A REALIZAR LAS ADECUACIONES NECESARIAS QUE SE ME INDICAN">
+        </div>
+      </div>
+
+      <!-- 7. EVIDENCIA FOTOGRÁFICA -->
+      <div class="card">
+        <div class="card-title">7. Evidencia Fotográfica (Solo Base de Datos)</div>
+        <div class="foto-box">
+          <label style="color:#0369a1; font-size:13px; margin-bottom:6px;">📷 Tomar o adjuntar fotografía de la instalación / tanque</label>
+          <input type="file" id="fotoInput" accept="image/*" capture="environment" onchange="procesarFotoEvidencia(this)">
+          <div id="fotoStatus" style="font-size:11px; color:#475569; margin-top:4px;">
+            Esta fotografía se guarda en Drive y en la hoja de cálculo BD, pero NO se imprime en el PDF del ciudadano.
+          </div>
+          <img id="previewFoto" alt="Vista previa de evidencia">
+        </div>
+      </div>
+
+      <!-- 8. EVALUADOR Y FIRMAS -->
+      <div class="card">
+        <div class="card-title">8. Personal Evaluador y Firmas</div>
+        <div class="form-group">
+          <label id="lblNombreCiudadano">Nombre del Ciudadano que Solicitó (Autocompletado):</label>
+          <input type="text" name="nombreCiudadano" id="nombreCiudadanoInput" required>
+          <label id="lblFirmaCiudadano" style="margin-top:8px;">Firma del Ciudadano (Dibuje aquí adentro):</label>
+          <div class="canvas-container">
+            <canvas id="cvsCiudadano" width="600" height="160"
+              onmousedown="iniciarTrazo(event, this)"
+              onmousemove="moverTrazo(event, this)"
+              onmouseup="finTrazo(event, this)"
+              onmouseleave="finTrazo(event, this)"
+              ontouchstart="iniciarTrazo(event, this)"
+              ontouchmove="moverTrazo(event, this)"
+              ontouchend="finTrazo(event, this)"></canvas>
+          </div>
+          <button type="button" class="btn-clear" onclick="limpiarCanvas('cvsCiudadano')">🗑️ Borrar Firma Ciudadano</button>
+        </div>
+        <div class="form-group" style="margin-top:16px;">
+          <label>Seleccionar Evaluador de Protección Civil:</label>
+          <select id="selectorEvaluador" onchange="cambiarEvaluadorSelector()" style="margin-bottom:6px;">
+            <option value="">-- Seleccione de la lista o elija escribir otro --</option>
+            <option value="Diego Ángel Rodríguez Durán">Diego Ángel Rodríguez Durán</option>
+            <option value="Gabriela Rodríguez">Gabriela Rodríguez</option>
+            <option value="Joshep Pérez Sánchez">Joshep Pérez Sánchez</option>
+            <option value="Víctor Reséndiz">Víctor Reséndiz</option>
+            <option value="Miguel Rangel">Miguel Rangel</option>
+            <option value="OTRO">➕ Escribir otro nombre de evaluador...</option>
+          </select>
+          <input type="text" name="nombreEvaluador" id="nombreEvaluadorInput" placeholder="Nombre completo del evaluador" required>
+          <label style="margin-top:8px;">Firma del Evaluador (Dibuje aquí adentro):</label>
+          <div class="canvas-container">
+            <canvas id="cvsEvaluador" width="600" height="160"
+              onmousedown="iniciarTrazo(event, this)"
+              onmousemove="moverTrazo(event, this)"
+              onmouseup="finTrazo(event, this)"
+              onmouseleave="finTrazo(event, this)"
+              ontouchstart="iniciarTrazo(event, this)"
+              ontouchmove="moverTrazo(event, this)"
+              ontouchend="finTrazo(event, this)"></canvas>
+          </div>
+          <button type="button" class="btn-clear" onclick="limpiarCanvas('cvsEvaluador')">🗑️ Borrar Firma Evaluador</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-submit" id="btnEnviar">Guardar y Generar Dictamen PDF</button>
+      <button type="button" class="btn-draft" onclick="guardarSoloEnBuzon()">📥 Guardar en Buzón Offline para enviar después</button>
+    </form>
+  </div>
+
+  <div class="spinner" id="spinner">
+    <p>⏳ Generando dictamen oficial y respaldando evidencia en Google Sheets...</p>
+    <p style="font-size:12px; color:#64748b;">Si falla la señal, se guardará automáticamente en el Buzón Offline.</p>
+  </div>
+
+  <div class="modal-exito" id="modalExito">
+    <h2>✅ ¡Dictamen Generado!</h2>
+    <p>Folio asignado: <strong id="folioGenerado" style="color:var(--primary);"></strong></p>
+    <p>La información y la evidencia ya quedaron registradas en la base de datos central.</p>
+    <a id="lnkPDF" href="#" target="_blank" class="btn-action btn-pdf">📄 Ver / Descargar Cédula Oficial (PDF)</a>
+    <a id="lnkWa" href="#" target="_blank" class="btn-action btn-wa">📲 Enviar Copia por WhatsApp al Ciudadano</a>
+    <button type="button" onclick="reiniciarFormulario()" class="btn-submit" style="margin-top:16px; background:#475569;">Capturar Nueva Inspección</button>
+  </div>
+
+  <script>
+    // === CONFIGURACIÓN DE CONEXIÓN A TU GOOGLE APPS SCRIPT ===
+    const URL_APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbwZ1QtiWhzVDShJ2bCIBuumHR1HQh51_ZOjuys3Vr84jFp813sFBB8Pq7JMf_6Lsigfjw/exec';
+
+    // Registrar Service Worker para abrir 100% sin internet
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('./sw.js').catch(function(err) {
+          console.log('SW:', err);
+        });
+      });
+    }
+
+    // === MOTOR INDEXEDDB ===
+    var DB_NAME = 'PC_Iztapalapa_PWA_DB';
+    var STORE_NAME = 'pendientes';
+
+    function abrirDB() {
+      return new Promise(function(resolve, reject) {
+        var req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = function(e) {
+          var db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+          }
+        };
+        req.onsuccess = function(e) { resolve(e.target.result); };
+        req.onerror = function(e) { reject(e); };
+      });
+    }
+
+    function guardarEnBuzonDB(payload) {
+      var registro = {
+        guardadoEn: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+        propietario: payload.propietario || 'Sin nombre',
+        domicilio: payload.domicilio || payload.coordenadas || 'Sin ubicación',
+        payload: payload
+      };
+      return abrirDB().then(function(db) {
+        return new Promise(function(resolve, reject) {
+          var tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).add(registro);
+          tx.oncomplete = function() { resolve(registro); };
+          tx.onerror = function(e) { reject(e); };
+        });
+      });
+    }
+
+    function obtenerPendientesDB() {
+      return abrirDB().then(function(db) {
+        return new Promise(function(resolve) {
+          var tx = db.transaction(STORE_NAME, 'readonly');
+          var req = tx.objectStore(STORE_NAME).getAll();
+          req.onsuccess = function() { resolve(req.result || []); };
+          req.onerror = function() { resolve([]); };
+        });
+      });
+    }
+
+    function eliminarDeBuzonDB(id) {
+      return abrirDB().then(function(db) {
+        return new Promise(function(resolve) {
+          var tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete(id);
+          tx.oncomplete = function() { resolve(); };
+        });
+      });
+    }
+
+    function renderizarBuzon() {
+      obtenerPendientesDB().then(function(items) {
+        var total = items.length;
+        document.getElementById('netCountBadge').innerText = 'Buzón: ' + total + ' pendiente' + (total === 1 ? '' : 's');
+        document.getElementById('buzonCount').innerText = total;
+        var card = document.getElementById('buzonCard');
+        var lista = document.getElementById('listaPendientes');
+
+        if (total === 0) {
+          card.style.display = 'none';
+          lista.innerHTML = '';
+          return;
+        }
+        card.style.display = 'block';
+        lista.innerHTML = items.map(function(it) {
+          var nom = String(it.propietario).replace(/</g, '&lt;');
+          var dom = String(it.domicilio).replace(/</g, '&lt;');
+          return '<div class="buzon-item">' +
+            '<div class="buzon-item-info">' +
+              '<strong>' + nom + '</strong> <span style="color:#64748b;">(' + it.guardadoEn + ')</span><br>' +
+              '<span style="color:#475569; font-size:11px;">' + dom + '</span>' +
+            '</div>' +
+            '<button type="button" class="btn-del-draft" onclick="borrarBorrador(' + it.id + ')">🗑️</button>' +
+          '</div>';
+        }).join('');
+        document.getElementById('btnSyncAll').innerText = '🔄 Sincronizar Pendientes Ahora (' + total + ')';
+      });
+    }
+
+    function borrarBorrador(id) {
+      if (!confirm('¿Eliminar esta inspección pendiente del buzón?')) return;
+      eliminarDeBuzonDB(id).then(renderizarBuzon);
+    }
+
+    function actualizarEstadoRed() {
+      var bar = document.getElementById('netBar');
+      var txt = document.getElementById('netStatusText');
+      if (navigator.onLine) {
+        bar.className = 'net-bar net-online';
+        txt.innerText = '🟢 En línea (Conexión activa)';
+      } else {
+        bar.className = 'net-bar net-offline';
+        txt.innerText = '🟠 Modo Offline (Las capturas se guardan en el teléfono)';
+      }
+    }
+    window.addEventListener('online', actualizarEstadoRed);
+    window.addEventListener('offline', actualizarEstadoRed);
+
+    // === LÓGICA CONDICIONAL ===
+    function actualizarGiroComercio() {
+      var tipo = document.getElementById('tipoServicioSelect').value;
+      var grupo = document.getElementById('grupoGiroComercio');
+      var input = document.getElementById('giroComercioInput');
+      if (tipo === 'AMBULANTE' || tipo === 'FIJO') {
+        grupo.style.display = 'block'; input.required = true;
+      } else {
+        grupo.style.display = 'none'; input.required = false; input.value = '';
+      }
+    }
+
+    function actualizarBloqueRecipiente() {
+      var rec = document.getElementById('tipoRecipienteSelect').value;
+      var cardEst = document.getElementById('cardEstacionario');
+      var capRev = document.getElementById('capacidadRev');
+      if (rec === 'PORTATIL') {
+        cardEst.style.display = 'none'; capRev.required = false;
+      } else {
+        cardEst.style.display = 'block'; capRev.required = true;
+      }
+    }
+
+    function actualizarEquipoIncendio() {
+      var cuenta = document.getElementById('equipoIncendioSelect').value;
+      document.getElementById('equipoTipoSelect').disabled = (cuenta !== 'SI');
+      document.getElementById('equipoVigenciaSelect').disabled = (cuenta !== 'SI');
+    }
+
+    function seleccionarAnomalias(estatus) {
+      document.getElementById('estatusAnomaliasInput').value = estatus;
+      var esCon = (estatus === 'CON ANOMALÍAS');
+      document.getElementById('btnConAnomalias').className = 'anomalias-option' + (esCon ? ' active-con' : '');
+      document.getElementById('btnSinAnomalias').className = 'anomalias-option' + (!esCon ? ' active-sin' : '');
+      document.getElementById('recomendacionesInput').required = esCon;
+      document.getElementById('nombreCiudadanoInput').required = esCon;
+      document.getElementById('lblRecomendaciones').innerText = esCon
+        ? 'Recomendaciones Técnicas Emitidas (Obligatorio por anomalías):'
+        : 'Recomendaciones Técnicas Emitidas (Opcional - Sin anomalías):';
+    }
+
+    function cambiarEvaluadorSelector() {
+      var sel = document.getElementById('selectorEvaluador').value;
+      var inp = document.getElementById('nombreEvaluadorInput');
+      if (sel && sel !== 'OTRO') {
+        inp.value = sel;
+        try { localStorage.setItem('evaluador_pc_izp', sel); } catch(e) {}
+      } else if (sel === 'OTRO') {
+        inp.value = ''; inp.focus();
+      }
+    }
+
+    // === FIRMAS Y FOTO ===
+    var dibujandoEn = {};
+    var tieneTrazoFirma = { cvsCiudadano: false, cvsEvaluador: false };
+    var fotoBase64Comprimida = '';
+
+    function calcularPunto(e, cvs) {
+      var rect = cvs.getBoundingClientRect();
+      var cx = e.clientX, cy = e.clientY;
+      if (e.touches && e.touches.length > 0) { cx = e.touches[0].clientX; cy = e.touches[0].clientY; }
+      else if (e.changedTouches && e.changedTouches.length > 0) { cx = e.changedTouches[0].clientX; cy = e.changedTouches[0].clientY; }
+      return {
+        x: (cx - rect.left) * (cvs.width / (rect.width || cvs.width)),
+        y: (cy - rect.top) * (cvs.height / (rect.height || cvs.height))
+      };
+    }
+
+    function iniciarTrazo(e, cvs) {
+      if (e.cancelable) e.preventDefault();
+      dibujandoEn[cvs.id] = true; tieneTrazoFirma[cvs.id] = true;
+      var ctx = cvs.getContext('2d'), pt = calcularPunto(e, cvs);
+      ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000000';
+      ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x + 0.5, pt.y + 0.5); ctx.stroke();
+    }
+    function moverTrazo(e, cvs) {
+      if (!dibujandoEn[cvs.id]) return;
+      if (e.cancelable) e.preventDefault();
+      var ctx = cvs.getContext('2d'), pt = calcularPunto(e, cvs);
+      ctx.lineTo(pt.x, pt.y); ctx.stroke();
+    }
+    function finTrazo(e, cvs) {
+      if (!dibujandoEn[cvs.id]) return;
+      dibujandoEn[cvs.id] = false; cvs.getContext('2d').closePath();
+    }
+    function limpiarCanvas(id) {
+      var cvs = document.getElementById(id);
+      cvs.getContext('2d').clearRect(0, 0, cvs.width, cvs.height);
+      tieneTrazoFirma[id] = false;
+    }
+
+    function procesarFotoEvidencia(input) {
+      var status = document.getElementById('fotoStatus');
+      var preview = document.getElementById('previewFoto');
+      if (!input.files || !input.files[0]) { fotoBase64Comprimida = ''; preview.style.display = 'none'; return; }
+      status.innerText = '⏳ Procesando fotografía...';
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+          var maxW = 900, w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          fotoBase64Comprimida = c.toDataURL('image/jpeg', 0.72);
+          preview.src = fotoBase64Comprimida; preview.style.display = 'block';
+          status.innerText = '✅ Fotografía lista para la Base de Datos.';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+
+    // === GPS, MAPA Y DOMICILIO ===
+    document.getElementById('fechaField').value = new Date().toLocaleDateString('es-MX');
+    var mapa = null, marcador = null;
+
+    function consultarNominatim(lat, lng) {
+      var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lng + '&zoom=18&addressdetails=1&accept-language=es';
+      return fetch(url).then(function(r) { return r.json(); }).then(function(datos) {
+        if (datos && datos.address) {
+          var a = datos.address, partes = [];
+          var calle = a.road || a.pedestrian || a.footway || a.path || '';
+          if (calle) partes.push(calle + (a.house_number ? ' ' + a.house_number : ''));
+          var col = a.neighbourhood || a.suburb || a.quarter || a.residential || a.village || '';
+          if (col) partes.push(col);
+          var alc = a.borough || a.city_district || a.municipality || a.county || 'Iztapalapa';
+          if (alc) partes.push(alc);
+          if (a.postcode) partes.push('C.P. ' + a.postcode);
+          return partes.length > 0 ? partes.join(', ') : (datos.display_name || '');
+        }
+        return (datos && datos.display_name) ? datos.display_name : '';
+      });
+    }
+
+    function obtenerDomicilioDesdeCoordenadas(lat, lng) {
+      var domInput = document.getElementById('domicilioInput');
+      var status = document.getElementById('gpsStatus');
+      if (!navigator.onLine) {
+        if (!domInput.value.trim()) domInput.value = 'PENDIENTE_GPS (' + lat + ', ' + lng + ')';
+        status.innerText = '🟠 GPS guardado sin señal. Al sincronizar se traducirá a calle y colonia.';
+        return;
+      }
+      status.innerText = '⏳ Obteniendo calle y colonia...';
+      consultarNominatim(lat, lng).then(function(dir) {
+        if (dir) { domInput.value = dir; status.innerText = '✅ Coordenadas y domicilio actualizados.'; }
+      }).catch(function() {
+        if (!domInput.value.trim()) domInput.value = 'PENDIENTE_GPS (' + lat + ', ' + lng + ')';
+        status.innerText = '✅ Coordenadas listas.';
+      });
+    }
+
+    function fijarCoordenadas(lat, lng, mensaje, actualizarDomicilio) {
+      var latF = parseFloat(lat).toFixed(6), lngF = parseFloat(lng).toFixed(6);
+      document.getElementById('coordenadas').value = latF + ', ' + lngF;
+      document.getElementById('latitud').value = latF;
+      document.getElementById('longitud').value = lngF;
+      if (mensaje) document.getElementById('gpsStatus').innerText = mensaje;
+      if (mapa && marcador) { marcador.setLatLng([latF, lngF]); mapa.setView([latF, lngF], 17); }
+      if (actualizarDomicilio !== false) obtenerDomicilioDesdeCoordenadas(latF, lngF);
+    }
+
+    window.addEventListener('load', function() {
+      actualizarEstadoRed();
+      renderizarBuzon();
+      try {
+        var ev = localStorage.getItem('evaluador_pc_izp');
+        if (ev) {
+          document.getElementById('nombreEvaluadorInput').value = ev;
+          document.getElementById('selectorEvaluador').value = ev;
+        }
+      } catch(e) {}
+      try {
+        if (typeof L !== 'undefined') {
+          mapa = L.map('mapaUbicacion').setView([19.3585, -99.0926], 15);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(mapa);
+          marcador = L.marker([19.3585, -99.0926], { draggable: true }).addTo(mapa);
+          mapa.on('click', function(e) { fijarCoordenadas(e.latlng.lat, e.latlng.lng, '📍 Punto seleccionado...', true); });
+          marcador.on('dragend', function() { var p = marcador.getLatLng(); fijarCoordenadas(p.lat, p.lng, '📍 Marcador movido...', true); });
+        }
+      } catch(err) {}
+    });
+
+    function buscarPorDomicilio() {
+      var dom = document.getElementById('domicilioInput').value;
+      var status = document.getElementById('gpsStatus');
+      if (!navigator.onLine) { status.innerText = '🟠 Sin internet: usa el botón GPS satelital.'; return; }
+      if (!dom || dom.trim().length < 4) { alert('Escribe primero la calle o colonia.'); return; }
+      status.innerText = '🔍 Buscando coordenadas...';
+      fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(dom + ', Iztapalapa, Ciudad de Mexico') + '&limit=1')
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          if (d && d.length > 0) fijarCoordenadas(d[0].lat, d[0].lon, '✅ Coordenadas encontradas.', false);
+          else status.innerText = '⚠️ No encontrado. Toca el mapa.';
+        });
+    }
+
+    function capturarGPS() {
+      var status = document.getElementById('gpsStatus');
+      status.innerText = '🛰️ Leyendo chip GPS satelital...';
+      if (!navigator.geolocation) { status.innerText = '⚠️ Equipo sin GPS.'; return; }
+      navigator.geolocation.getCurrentPosition(
+        function(pos) { fijarCoordenadas(pos.coords.latitude, pos.coords.longitude, '✅ GPS satelital capturado.', true); },
+        function() { status.innerText = '⚠️ Activa el permiso de ubicación en tu celular.'; },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    // === ENVÍO HTTP DIRECTO A GOOGLE APPS SCRIPT ===
+    function enviarUnoServidor(payload) {
+      var promesaDom = Promise.resolve();
+      if (payload.domicilio && payload.domicilio.indexOf('PENDIENTE_GPS') === 0 && payload.latitud && payload.longitud) {
+        promesaDom = consultarNominatim(payload.latitud, payload.longitud)
+          .then(function(dir) { if (dir) payload.domicilio = dir; })
+          .catch(function() {});
+      }
+      return promesaDom.then(function() {
+        return fetch(URL_APPS_SCRIPT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        })
+        .then(function(resp) { return resp.json(); })
+        .then(function(res) {
+          if (!res || !res.success) throw new Error((res && res.error) || 'Respuesta inválida del servidor');
+          return res;
+        });
+      });
+    }
+
+    function construirPayloadValidado() {
+      var form = document.getElementById('gasForm');
+      if (!form.reportValidity()) return null;
+      if (document.getElementById('estatusAnomaliasInput').value === 'CON ANOMALÍAS') {
+        if (!tieneTrazoFirma.cvsCiudadano || !tieneTrazoFirma.cvsEvaluador) {
+          alert('⚠️ Con anomalías es obligatorio recabar ambas firmas.');
+          return null;
+        }
+      }
+      var ev = document.getElementById('nombreEvaluadorInput').value;
+      if (ev) { try { localStorage.setItem('evaluador_pc_izp', ev); } catch(err) {} }
+
+      var payload = {};
+      new FormData(form).forEach(function(v, k) { payload[k] = v; });
+      payload.firmaCiudadano = tieneTrazoFirma.cvsCiudadano ? document.getElementById('cvsCiudadano').toDataURL('image/png') : '';
+      payload.firmaEvaluador = tieneTrazoFirma.cvsEvaluador ? document.getElementById('cvsEvaluador').toDataURL('image/png') : '';
+      payload.fotoBase64 = fotoBase64Comprimida;
+      return payload;
+    }
+
+    function guardarSoloEnBuzon() {
+      var payload = construirPayloadValidado();
+      if (!payload) return;
+      guardarEnBuzonDB(payload).then(function() {
+        renderizarBuzon(); reiniciarFormulario();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        alert('📥 Guardada en el Buzón Offline. Puedes cerrar la app y sincronizar cuando tengas señal.');
+      });
+    }
+
+    function enviarFormulario(e) {
+      e.preventDefault();
+      var payload = construirPayloadValidado();
+      if (!payload) return;
+
+      if (!navigator.onLine) {
+        guardarEnBuzonDB(payload).then(function() {
+          renderizarBuzon(); reiniciarFormulario();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          alert('🟠 Sin señal: tu cédula se guardó en el Buzón Offline.');
+        });
+        return;
+      }
+
+      document.getElementById('pantallaFormulario').style.display = 'none';
+      document.getElementById('spinner').style.display = 'block';
+
+      enviarUnoServidor(payload).then(function(res) {
+        document.getElementById('spinner').style.display = 'none';
+        document.getElementById('modalExito').style.display = 'block';
+        document.getElementById('folioGenerado').innerText = res.folio;
+        document.getElementById('lnkPDF').href = res.pdfUrl;
+        var tel = (res.telefono || '').replace(/[^0-9]/g, '');
+        var msg = encodeURIComponent('Hola, le compartimos su Cédula Oficial de Inspección de Gas de Protección Civil Iztapalapa (Folio: ' + res.folio + '). Puede consultar su documento aquí: ' + res.pdfUrl);
+        document.getElementById('lnkWa').href = 'https://wa.me/52' + tel + '?text=' + msg;
+      }).catch(function(err) {
+        guardarEnBuzonDB(payload).then(function() {
+          document.getElementById('spinner').style.display = 'none';
+          renderizarBuzon(); reiniciarFormulario();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          alert('⚠️ Falló el envío (' + err.message + '). Se guardó automáticamente en tu Buzón Offline.');
+        });
+      });
+    }
+
+    function sincronizarPendientes() {
+      if (!navigator.onLine) { alert('🟠 Sigues sin internet.'); return; }
+      var btn = document.getElementById('btnSyncAll');
+      var log = document.getElementById('syncLog');
+      var panelRes = document.getElementById('resultadosLote');
+      var listaRes = document.getElementById('listaResultadosLote');
+
+      obtenerPendientesDB().then(function(items) {
+        if (items.length === 0) return;
+        btn.disabled = true; listaRes.innerHTML = '';
+        var enviados = 0, total = items.length;
+
+        function procesarSiguiente(i) {
+          if (i >= total) {
+            btn.disabled = false;
+            log.innerText = '✅ ¡Sincronización terminada! (' + enviados + ' de ' + total + ')';
+            renderizarBuzon(); return;
+          }
+          var actual = items[i];
+          log.innerText = '⏳ Enviando ' + (i + 1) + ' de ' + total + ': ' + actual.propietario + '...';
+          enviarUnoServidor(actual.payload).then(function(res) {
+            enviados++; panelRes.style.display = 'block';
+            var tel = (res.telefono || '').replace(/[^0-9]/g, '');
+            var msg = encodeURIComponent('Hola, le compartimos su Cédula Oficial de Inspección de Gas de Protección Civil Iztapalapa (Folio: ' + res.folio + '). Puede consultar su documento aquí: ' + res.pdfUrl);
+            var nomLimpio = String(actual.propietario).replace(/</g, '&lt;');
+            listaRes.innerHTML += '<div class="res-item"><strong>' + nomLimpio + '</strong> &bull; Folio: <strong style="color:#691C32;">' + res.folio + '</strong><div class="res-links"><a href="' + res.pdfUrl + '" target="_blank" style="background:#0284c7;">📄 Ver PDF</a><a href="https://wa.me/52' + tel + '?text=' + msg + '" target="_blank" style="background:#22c55e;">📲 WhatsApp</a></div></div>';
+            return eliminarDeBuzonDB(actual.id).then(function() { renderizarBuzon(); procesarSiguiente(i + 1); });
+          }).catch(function() {
+            btn.disabled = false;
+            log.innerText = '⚠️ Se detuvo en la cédula ' + (i + 1) + '. Las restantes siguen a salvo en el buzón.';
+            renderizarBuzon();
+          });
+        }
+        procesarSiguiente(0);
+      });
+    }
+
+    function reiniciarFormulario() {
+      var ev = document.getElementById('nombreEvaluadorInput').value;
+      document.getElementById('gasForm').reset();
+      limpiarCanvas('cvsCiudadano'); limpiarCanvas('cvsEvaluador');
+      fotoBase64Comprimida = '';
+      document.getElementById('previewFoto').style.display = 'none';
+      document.getElementById('fechaField').value = new Date().toLocaleDateString('es-MX');
+      document.getElementById('nombreEvaluadorInput').value = ev;
+      actualizarGiroComercio(); actualizarBloqueRecipiente(); actualizarEquipoIncendio();
+      seleccionarAnomalias('CON ANOMALÍAS');
+      document.getElementById('modalExito').style.display = 'none';
+      document.getElementById('pantallaFormulario').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

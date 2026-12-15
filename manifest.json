@@ -1,1 +1,11 @@
+{
+  "name": "Protección Civil Iztapalapa - Gas L.P.",
+  "short_name": "PC Gas IZP",
+  "description": "Cédula de Inspección Técnica de Tanques de Gas (NOM-004-SEDG-2004)",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#691C32",
+  "theme_color": "#691C32",
+  "orientation": "portrait"
+}
 

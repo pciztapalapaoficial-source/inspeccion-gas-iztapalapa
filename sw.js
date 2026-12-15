@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pc-gas-izp-v4';
+const CACHE_NAME = 'pc-gas-izp-v4.3';
 const ASSETS = [
   './',
   './index.html',
